@@ -1,5 +1,5 @@
 from django.urls import path
-from .views import MedicoCreateView, MedicoListView, MedicoDetailView, cargar_produccion_medico, ProduccionListView, exportar_produccion_excel, preparar_recibo, imprimir_recibo, ProduccionUpdateView, ProduccionDeleteView
+from .views import MedicoCreateView, MedicoListView, MedicoDetailView, cargar_produccion_medico, ProduccionListView, exportar_produccion_excel, descargar_boletines_periodo, preparar_recibo, imprimir_recibo, ProduccionUpdateView, ProduccionDeleteView
 
 
 urlpatterns = [
@@ -15,6 +15,7 @@ urlpatterns = [
     
     path('producciones/', ProduccionListView.as_view(), name='produccion-list'),
     path('producciones/exportar-excel/', exportar_produccion_excel, name='exportar-produccion-excel'),
+    path('producciones/boletines-periodo/', descargar_boletines_periodo, name='descargar-boletines-periodo'),
     
     path('producciones/<int:pk>/update/', ProduccionUpdateView.as_view(), name='produccion-update'),
     

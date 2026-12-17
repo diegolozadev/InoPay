@@ -15,6 +15,7 @@ from datetime import datetime
 from django.contrib.auth.mixins import PermissionRequiredMixin
 from django.db.models import Sum, Count, F, Max, Min
 import openpyxl
+from openpyxl.styles import Font, PatternFill
 
 # Create your views here.
 
@@ -271,6 +272,100 @@ def exportar_produccion_excel(request):
     )
     response['Content-Disposition'] = 'attachment; filename="Reporte_Produccion.xlsx"'
     
+    wb.save(response)
+    return response
+
+
+# view para descargar en un solo Excel el boletín de pago de TODOS los médicos
+# que tuvieron producción en un periodo, en vez de generarlo uno por uno
+@login_required
+def descargar_boletines_periodo(request):
+    fecha_inicio = request.GET.get('fecha_inicio')
+    fecha_fin = request.GET.get('fecha_fin')
+
+    if not fecha_inicio or not fecha_fin:
+        messages.error(request, "Selecciona fecha de inicio y fecha de fin para descargar los boletines.")
+        return redirect('produccion-list')
+
+    medicos = Medico.objects.filter(
+        producciones__fecha_labor__range=[fecha_inicio, fecha_fin]
+    ).distinct().order_by('nombre')
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Boletines de Pago"
+
+    titulo_font = Font(bold=True, size=13)
+    medico_font = Font(bold=True, size=11, color="FFFFFF")
+    medico_fill = PatternFill(start_color="004481", end_color="004481", fill_type="solid")
+    header_font = Font(bold=True, color="FFFFFF")
+    header_fill = PatternFill(start_color="1D4E99", end_color="1D4E99", fill_type="solid")
+    total_font = Font(bold=True)
+
+    headers = ['Servicio', 'U. Negocio', 'Cantidad', 'Precio Aplicado', 'Subtotal']
+
+    row = 1
+    ws.cell(row=row, column=1, value=f"Boletines de Pago — {fecha_inicio} al {fecha_fin}").font = titulo_font
+    row += 2
+
+    for medico in medicos:
+        # Encabezado del bloque del médico
+        ws.cell(row=row, column=1, value=f"{medico.nombre}  —  Doc. {medico.numero_documento}  —  {medico.especialidad}")
+        for col in range(1, 6):
+            cell = ws.cell(row=row, column=col)
+            cell.font = medico_font
+            cell.fill = medico_fill
+        row += 1
+
+        # Encabezados de columna
+        for col, h in enumerate(headers, start=1):
+            cell = ws.cell(row=row, column=col, value=h)
+            cell.font = header_font
+            cell.fill = header_fill
+        row += 1
+
+        # Agrupamos por precio REALMENTE aplicado (no el vigente de la tarifa),
+        # para que una misma prueba con dos tarifas distintas en el periodo
+        # (ej. "primer corte" / "segundo corte") se vea como dos líneas separadas
+        # con su precio real, en vez de ocultarlo detrás del precio actual.
+        qs = Produccion.objects.filter(
+            medico=medico,
+            fecha_labor__range=[fecha_inicio, fecha_fin]
+        ).values(
+            'servicio__nombre',
+            'unidad_negocio_momento',
+            'precio_aplicado'
+        ).annotate(
+            cantidad_total=Sum('cantidad'),
+            subtotal_agrupado=Sum(F('precio_aplicado') * F('cantidad'))
+        ).order_by('servicio__nombre', 'precio_aplicado')
+
+        total_medico = 0
+        for linea in qs:
+            ws.cell(row=row, column=1, value=linea['servicio__nombre'])
+            ws.cell(row=row, column=2, value=linea['unidad_negocio_momento'])
+            ws.cell(row=row, column=3, value=linea['cantidad_total'])
+            ws.cell(row=row, column=4, value=linea['precio_aplicado'])
+            ws.cell(row=row, column=5, value=linea['subtotal_agrupado'])
+            total_medico += linea['subtotal_agrupado']
+            row += 1
+
+        ws.cell(row=row, column=4, value="TOTAL MÉDICO:").font = total_font
+        ws.cell(row=row, column=5, value=total_medico).font = total_font
+        row += 2  # fila en blanco antes del siguiente médico
+
+    # Ancho de columnas
+    ws.column_dimensions['A'].width = 48
+    ws.column_dimensions['B'].width = 22
+    ws.column_dimensions['C'].width = 12
+    ws.column_dimensions['D'].width = 16
+    ws.column_dimensions['E'].width = 16
+
+    response = HttpResponse(
+        content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    )
+    response['Content-Disposition'] = f'attachment; filename="Boletines_{fecha_inicio}_a_{fecha_fin}.xlsx"'
+
     wb.save(response)
     return response
 

@@ -18,9 +18,14 @@
             <p class="text-muted mb-0 fs-6">Gestión y control de lo producido por los especialistas.</p>
         </div>
         
-        <div class="col-md-2 text-md-end">
+        <div class="col-md-2 text-md-end d-flex flex-column flex-md-row gap-2 justify-content-md-end">
             <a href="{% url 'exportar-produccion-excel' %}?{{ request.GET.urlencode }}" class="btn btn-success-pro shadow-sm w-100 w-md-auto py-2 px-4">
                 <i class="fa-solid fa-file-excel me-2"></i> Exportar
+            </a>
+            <a href="{% url 'descargar-boletines-periodo' %}?fecha_inicio={{ request.GET.fecha_inicio }}&fecha_fin={{ request.GET.fecha_fin }}"
+               class="btn btn-pro-dark shadow-sm w-100 w-md-auto py-2 px-4"
+               title="Descarga el boletín de pago de todos los médicos del periodo filtrado, en un solo archivo">
+                <i class="fa-solid fa-file-invoice-dollar me-2"></i> Boletines del periodo
             </a>
         </div>
     </div>
