@@ -13,7 +13,8 @@ class Medico(models.Model):
         ('Alergología', 'Alergología'),
         ('Cardiología','Cardiología'),
         ('Internista', 'Internista'),
-        ('Juntas Médicas', 'Juntas Médicas')
+        ('Juntas Médicas', 'Juntas Médicas'),
+        ('Ponente de Educación Externa', 'Ponente de Educación Externa')
     ]
     
     SEDES = [
